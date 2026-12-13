@@ -1,12 +1,27 @@
 # GuardWrap (`@shield`)
 
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
+
 A simple, 1-line `@shield` Python decorator that protects production AI functions with:
 
-- **Pre-LLM PII Redaction:** Masks emails, phone numbers, API keys, SSNs, credit cards, and 12-digit IDs before prompts leave your app, while logging safe masked previews.
+- **Pre-LLM PII Redaction:** Masks API keys, emails, SSNs, credit cards, 12-digit IDs, and phone numbers before prompts leave your app, logging only safe masked previews.
 - **Semantic Caching (Redis / Qdrant / Local):** Caches semantically similar prompts using Qdrant + FastEmbed, Redis, or a zero-dependency local cosine-similarity cache.
 - **Automatic LLM Fallback:** Seamlessly routes failed primary calls to one or more fallback functions/models.
 - **Hard Dollar-Budget Kill Switch:** Halts calls with `BudgetExceededException` once cumulative spend reaches `budget_usd`.
-- **Built-in Telemetry Dashboard:** Shows **leaked data**, **saved tokens**, **used tokens**, and **cost** with one command (`guardwrap dashboard`).
+- **Built-in Telemetry Dashboard:** Crisp white web UI with trend graphs, traffic/leak charts, **leaked data**, **saved tokens**, **used tokens**, **cost**, and built-in **Docs** (`guardwrap dashboard`).
+
+---
+
+## Dashboard Screenshots
+
+### Telemetry Dashboard (White Theme + Live Graphs)
+![GuardWrap Telemetry Dashboard](https://raw.githubusercontent.com/HP04Harsh/guardwrap-/main/docs/dashboard.png)
+
+### Built-In Docs View
+![GuardWrap Built-In Docs](https://raw.githubusercontent.com/HP04Harsh/guardwrap-/main/docs/docs.png)
+
+---
 
 ## Installation
 
@@ -16,11 +31,19 @@ Zero-dependency install (works immediately with local semantic cache and JSON te
 pip install guardwrap
 ```
 
+Install directly from GitHub:
+
+```bash
+pip install "git+https://github.com/HP04Harsh/guardwrap-.git"
+```
+
 With Redis, Qdrant + FastEmbed, and `tiktoken` token counting:
 
 ```bash
 pip install "guardwrap[full]"
 ```
+
+---
 
 ## Quick Start (1-Line `@shield`)
 
@@ -47,9 +70,11 @@ def call_openai(prompt: str) -> str:
     return f"[OpenAI] {prompt}"
 ```
 
-## Simple Built-In Dashboard & CLI
+---
 
-Launch the web dashboard directly after `pip install guardwrap`:
+## Built-In Dashboard & CLI
+
+Launch the web dashboard directly after installing:
 
 ```bash
 guardwrap dashboard
@@ -63,24 +88,27 @@ guardwrap stats    # Print leaked data, saved tokens, used tokens, and cost in t
 guardwrap reset    # Reset telemetry (add --cache to clear semantic cache)
 ```
 
+---
+
 ## Redis & Qdrant Infrastructure (Optional)
 
 - **With Docker:** Run `docker compose up -d` to start Redis (`6379`) and Qdrant (`6333`).
 - **Zero-Docker Mode:** If Redis or Qdrant servers are unreachable, GuardWrap automatically stores metrics in `~/.guardwrap/metrics.json` and cache locally.
 
+---
+
 ## Publishing to PyPI (`pip`)
 
-1. Update `[project.urls]` and `name` (if needed) in `pyproject.toml`.
-2. Build source and wheel distributions:
-   ```bash
-   python -m build
-   python -m twine check dist/*
-   ```
-3. Test on TestPyPI (recommended):
-   ```bash
-   python -m twine upload --repository testpypi dist/*
-   ```
-4. Publish to PyPI:
-   ```bash
-   python -m twine upload dist/*
-   ```
+```bash
+python -m build
+python -m twine check dist/*
+python -m twine upload dist/*
+```
+
+---
+
+## Contributors
+
+- **Harsh Pardhi ([@HP04Harsh](https://github.com/HP04Harsh))** — `harshpardhi477@gmail.com`
+
+[![Contributors](https://contrib.rocks/image?repo=HP04Harsh/guardwrap-)](https://github.com/HP04Harsh/guardwrap-/graphs/contributors)
