@@ -47,8 +47,8 @@ dev = [
 guardwrap = "guardwrap.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/HP04Harsh/guardwrap-"
-Repository = "https://github.com/HP04Harsh/guardwrap-"
+Homepage = "https://github.com/HP04Harsh/guardwrap-shield"
+Repository = "https://github.com/HP04Harsh/guardwrap-shield"
 
 [tool.setuptools.packages.find]
 include = ["guardwrap*"]

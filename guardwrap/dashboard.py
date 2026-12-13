@@ -592,10 +592,10 @@ _DASHBOARD_HTML = r"""<!DOCTYPE html>
           <section class="card">
             <h2 class="docs-h">2. Install from GitHub (No PyPI Needed)</h2>
             <p class="docs-p">Clone the repository into your project and copy the <code>guardwrap</code> folder next to your Python script:</p>
-            <pre>git clone https://github.com/HP04Harsh/guardwrap-.git guardwrap_repo
+            <pre>git clone https://github.com/HP04Harsh/guardwrap-shield.git guardwrap_repo
 Copy-Item -Recurse .\guardwrap_repo\guardwrap .\guardwrap</pre>
             <p class="docs-p" style="margin-top:10px;">Or if you prefer installing from GitHub in one command:</p>
-            <pre>pip install "git+https://github.com/HP04Harsh/guardwrap-.git"</pre>
+            <pre>pip install "git+https://github.com/HP04Harsh/guardwrap-shield.git"</pre>
           </section>
 
           <section class="card">

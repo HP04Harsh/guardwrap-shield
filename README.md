@@ -25,9 +25,9 @@ GuardWrap sits in front of your AI calls (Groq, OpenAI, Gemini, Claude, or any c
 
 > Pure white UI with a clean **Dashboard** & **Docs** sidebar, live trend graphs, traffic/leak charts, and masked audit logs — showing **100% real live calls** (starts at zero until your code runs).
 
-![GuardWrap Telemetry Dashboard](https://raw.githubusercontent.com/HP04Harsh/guardwrap-/main/docs/dashboard.png)
+![GuardWrap Telemetry Dashboard](https://raw.githubusercontent.com/HP04Harsh/guardwrap-shield/main/docs/dashboard.png)
 
-![GuardWrap Built-In Docs](https://raw.githubusercontent.com/HP04Harsh/guardwrap-/main/docs/docs.png)
+![GuardWrap Built-In Docs](https://raw.githubusercontent.com/HP04Harsh/guardwrap-shield/main/docs/docs.png)
 
 ---
 
@@ -37,7 +37,7 @@ GuardWrap sits in front of your AI calls (Groq, OpenAI, Gemini, Claude, or any c
 Run these two commands inside your project folder (where your `main.py` lives):
 
 ```powershell
-git clone https://github.com/HP04Harsh/guardwrap-.git guardwrap_repo
+git clone https://github.com/HP04Harsh/guardwrap-shield.git guardwrap_repo
 Copy-Item -Recurse .\guardwrap_repo\guardwrap .\guardwrap
 ```
 
@@ -45,7 +45,7 @@ Copy-Item -Recurse .\guardwrap_repo\guardwrap .\guardwrap
 
 ### Option B: Install Directly from GitHub with `pip`
 ```bash
-pip install "git+https://github.com/HP04Harsh/guardwrap-.git"
+pip install "git+https://github.com/HP04Harsh/guardwrap-shield.git"
 ```
 
 ---
@@ -142,4 +142,4 @@ If Redis (`REDIS_HOST`, `REDIS_PORT=6379`) or Qdrant (`QDRANT_HOST`, `QDRANT_POR
 
 - **Harsh Pardhi ([@HP04Harsh](https://github.com/HP04Harsh))** — `harshpardhi477@gmail.com`
 
-[![Contributors](https://contrib.rocks/image?repo=HP04Harsh/guardwrap-)](https://github.com/HP04Harsh/guardwrap-/graphs/contributors)
+[![Contributors](https://contrib.rocks/image?repo=HP04Harsh/guardwrap-shield)](https://github.com/HP04Harsh/guardwrap-shield/graphs/contributors)
