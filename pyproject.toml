@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "guardwrap"
+version = "0.2.0"
+description = "A 1-line @shield AI Firewall, Semantic Cache (Redis/Qdrant), PII Redactor, and Budget Kill Switch."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [
+    { name = "HP04Harsh", email = "harshpardhi477@gmail.com" }
+]
+keywords = ["llm", "ai-firewall", "semantic-cache", "qdrant", "redis", "pii-redaction", "cost-control"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = []
+
+[project.optional-dependencies]
+redis = ["redis>=5.0.0"]
+qdrant = ["qdrant-client[fastembed]>=1.10.0"]
+tokens = ["tiktoken>=0.7.0"]
+full = [
+    "redis>=5.0.0",
+    "qdrant-client[fastembed]>=1.10.0",
+    "tiktoken>=0.7.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "build>=1.2.0",
+    "twine>=5.0.0",
+    "wheel>=0.43.0",
+]
+
+[project.scripts]
+guardwrap = "guardwrap.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/HP04Harsh/guardwrap-"
+Repository = "https://github.com/HP04Harsh/guardwrap-"
+
+[tool.setuptools.packages.find]
+include = ["guardwrap*"]

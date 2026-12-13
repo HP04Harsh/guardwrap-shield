@@ -1,0 +1,6 @@
+include README.md LICENSE pyproject.toml
+recursive-include guardwrap *.py
+prune web
+prune tests
+prune dist
+prune build
