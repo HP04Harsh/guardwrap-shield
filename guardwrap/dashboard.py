@@ -1,4 +1,4 @@
-"""Zero-dependency built-in white web dashboard for GuardWrap telemetry."""
+"""Zero-dependency built-in white web dashboard for live GuardWrap telemetry."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
-from guardwrap import BudgetExceededException, get_metrics, reset_state, shield
+from guardwrap import get_metrics, reset_state
 
-_DASHBOARD_HTML = """<!DOCTYPE html>
+_DASHBOARD_HTML = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -48,7 +48,6 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       display: flex;
       min-height: 100vh;
     }
-    /* Sidebar: Dashboard & Docs only */
     .sidebar {
       width: 232px;
       flex-shrink: 0;
@@ -145,7 +144,6 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
     }
     .dot.redis { background: var(--green); }
 
-    /* Main Content */
     .main-wrap {
       flex: 1;
       min-width: 0;
@@ -194,12 +192,6 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       transition: all 0.15s ease;
     }
     button.btn:hover { background: var(--surface-subtle); }
-    button.btn.primary {
-      background: var(--green);
-      color: #ffffff;
-      border-color: var(--green);
-    }
-    button.btn.primary:hover { background: #047857; }
     button.btn.danger {
       color: var(--red);
       border-color: #fecdd3;
@@ -283,7 +275,6 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
     .green { color: var(--green); }
     .blue { color: var(--blue); }
     .amber { color: var(--amber); }
-    .red { color: var(--red); }
 
     .badges {
       display: flex;
@@ -364,7 +355,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
     }
     .mini-row {
       display: grid;
-      grid-template-columns: 92px 1fr 34px;
+      grid-template-columns: 104px 1fr 34px;
       align-items: center;
       gap: 10px;
       font-size: 12px;
@@ -447,7 +438,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
 </head>
 <body>
   <div class="app-shell">
-    <!-- Clean Sidebar: Dashboard & Docs -->
+    <!-- Sidebar: Dashboard & Docs -->
     <aside class="sidebar">
       <div>
         <div class="brand">
@@ -489,14 +480,13 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       <header class="topbar">
         <div>
           <h1 id="topbar-title" class="page-title">Telemetry Dashboard</h1>
-          <div id="topbar-sub" class="page-sub">Real-time overview of leaked data, saved tokens, used tokens, and cost</div>
+          <div id="topbar-sub" class="page-sub">Live metrics from your @shield-protected AI functions (zero mock data)</div>
         </div>
         <div class="actions">
           <label class="pill" style="cursor:pointer;">
             <input id="auto-refresh" type="checkbox" checked />
             Auto-refresh
           </label>
-          <button class="btn primary" onclick="runDemo()">Run Demo</button>
           <button class="btn" onclick="fetchMetrics()">Refresh</button>
           <button class="btn danger" onclick="resetMetrics()">Reset</button>
         </div>
@@ -512,7 +502,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
               <span class="kpi-icon" style="background:var(--amber-soft); color:var(--amber);">PII</span>
             </div>
             <p id="pii-blocked" class="metric amber">0</p>
-            <div class="metric-sub">Entities redacted pre-LLM</div>
+            <div class="metric-sub">Sensitive values redacted pre-LLM</div>
             <div id="pii-badges" class="badges"></div>
           </div>
 
@@ -550,7 +540,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
             <div class="card-header">
               <div>
                 <p class="card-title">Telemetry Trend Graph</p>
-                <div class="metric-sub" style="margin-top:2px;">Cumulative progression across protected AI requests</div>
+                <div class="metric-sub" style="margin-top:2px;">Live cumulative progression across your real AI calls</div>
               </div>
               <div class="seg-tabs">
                 <button id="tab-tokens" class="seg-tab active" onclick="setChartMode('tokens')">Tokens</button>
@@ -565,7 +555,7 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
             <div class="card-header">
               <div>
                 <p class="card-title">Traffic &amp; Leak Distribution</p>
-                <div class="metric-sub" style="margin-top:2px;">Request routing and PII types intercepted</div>
+                <div class="metric-sub" style="margin-top:2px;">Request routing and intercepted data types</div>
               </div>
             </div>
             <div class="donut-wrap">
@@ -581,9 +571,9 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
           <div class="card-header">
             <div>
               <p class="card-title">Leaked Data Audit Log (Masked Previews Only)</p>
-              <div class="metric-sub" style="margin-top:2px;">Raw secrets are never stored. Status shows pre-LLM interception.</div>
+              <div class="metric-sub" style="margin-top:2px;">Intercepted before leaving your app. Raw secrets are never stored.</div>
             </div>
-            <span id="demo-status" class="badge ok hidden"></span>
+            <span id="status-pill" class="badge ok hidden"></span>
           </div>
           <div id="leaks-container"></div>
         </section>
@@ -593,57 +583,49 @@ _DASHBOARD_HTML = """<!DOCTYPE html>
       <main id="view-docs" class="content hidden">
         <div class="docs-grid">
           <section class="card">
-            <h2 class="docs-h">1. Install from PyPI</h2>
-            <p class="docs-p">Zero-dependency install works immediately with local semantic caching and JSON telemetry:</p>
-            <pre>pip install guardwrap</pre>
-            <p class="docs-p" style="margin-top:12px;">Install with Redis, Qdrant + FastEmbed, and <code>tiktoken</code> support:</p>
-            <pre>pip install "guardwrap[full]"</pre>
+            <h2 class="docs-h">1. Why GuardWrap? (Free &amp; Open Source)</h2>
+            <p class="docs-p">
+              AI apps often accidentally send user secrets (credit cards, API keys, passwords, emails, phones) to external LLMs, pay repeatedly for similar questions, crash when an API drops, or burn through budgets. GuardWrap stops all four with <b>1 line of Python</b> — <b>$0 cost / MIT License</b>, saving up to 100% on repeated queries via semantic caching.
+            </p>
           </section>
 
           <section class="card">
-            <h2 class="docs-h">2. Protect Any AI Function in 1 Line</h2>
-            <p class="docs-p">Drop <code>@shield</code> on synchronous or <code>async def</code> functions. Supports positional prompts, <code>prompt=</code>, and OpenAI-style <code>messages=</code>.</p>
+            <h2 class="docs-h">2. Install from GitHub (No PyPI Needed)</h2>
+            <p class="docs-p">Clone the repository into your project and copy the <code>guardwrap</code> folder next to your Python script:</p>
+            <pre>git clone https://github.com/HP04Harsh/guardwrap-.git guardwrap_repo
+Copy-Item -Recurse .\guardwrap_repo\guardwrap .\guardwrap</pre>
+            <p class="docs-p" style="margin-top:10px;">Or if you prefer installing from GitHub in one command:</p>
+            <pre>pip install "git+https://github.com/HP04Harsh/guardwrap-.git"</pre>
+          </section>
+
+          <section class="card">
+            <h2 class="docs-h">3. Simple 1-Line Example (Works with Groq, OpenAI, etc.)</h2>
             <pre>from guardwrap import shield
 
-def llama_fallback(prompt: str) -&gt; str:
-    return local_llama(prompt)
-
-@shield(budget_usd=5.00, fallback=llama_fallback, cache_threshold=0.85)
+@shield(budget_usd=5.00, model="llama-3.3-70b-versatile", fallback=backup_fn)
 def ask_ai(prompt: str) -&gt; str:
-    return client.responses.create(model="gpt-4o", input=prompt).output_text</pre>
-            <p class="docs-p" style="margin-top:10px;">Or use zero-config protection with <code>@shield</code> directly above your function.</p>
-          </section>
-
-          <section class="card">
-            <h2 class="docs-h">3. <code>@shield</code> Parameters Reference</h2>
-            <table>
-              <thead>
-                <tr>
-                  <th>Parameter</th>
-                  <th>Default</th>
-                  <th>Description</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr><td><code>budget_usd</code></td><td><code>None</code></td><td>Hard dollar spend limit; raises <code>BudgetExceededException</code> when reached.</td></tr>
-                <tr><td><code>fallback</code></td><td><code>None</code></td><td>Backup function or list of functions invoked automatically if primary raises.</td></tr>
-                <tr><td><code>cost_per_call</code></td><td><code>None</code></td><td>Fixed USD cost per call. When omitted, cost is calculated from token usage.</td></tr>
-                <tr><td><code>cache_threshold</code></td><td><code>0.85</code></td><td>Cosine similarity threshold (0.0–1.0) required for a semantic cache hit.</td></tr>
-                <tr><td><code>cache_backend</code></td><td><code>"auto"</code></td><td><code>"auto"</code>, <code>"qdrant"</code>, <code>"redis"</code>, or <code>"local"</code>.</td></tr>
-                <tr><td><code>redact</code></td><td><code>True</code></td><td>Redacts API keys, emails, SSNs, credit cards, 12-digit IDs, and phones pre-LLM.</td></tr>
-              </tbody>
-            </table>
-          </section>
-
-          <section class="card">
-            <h2 class="docs-h">4. CLI Commands &amp; Infrastructure</h2>
-            <pre>guardwrap dashboard   # Start this web dashboard (http://127.0.0.1:8765)
-guardwrap demo        # Run an end-to-end sample simulation
-guardwrap stats       # Print leaked data, saved tokens, used tokens, and cost
-guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
+    resp = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[{"role": "user", "content": prompt}],
+    )
+    return resp.choices[0].message.content</pre>
             <p class="docs-p" style="margin-top:10px;">
-              Production Redis (<code>6379</code>) and Qdrant (<code>6333</code>) are detected automatically via <code>REDIS_HOST</code> / <code>QDRANT_HOST</code>; when unavailable, GuardWrap runs locally with zero setup.
+              Passing <code>model="..."</code> (or returning the full SDK response object) enables exact published token pricing for Groq, OpenAI, Anthropic, and Gemini models. You can also pass custom <code>input_cost_per_1k</code> and <code>output_cost_per_1k</code>.
             </p>
+          </section>
+
+          <section class="card">
+            <h2 class="docs-h">4. Sensitive Data Protected Automatically</h2>
+            <p class="docs-p">
+              Intercepts <code>CREDIT_CARD</code> (Luhn-validated), <code>API_KEY</code> (Groq <code>gsk_</code>, OpenAI <code>sk-</code>, GitHub, AWS, Google, Stripe, Slack, HuggingFace, Bearer tokens), <code>SECRET</code> (<code>password=</code>, <code>token=</code>), <code>JWT</code>, <code>DB_URI</code>, <code>PRIVATE_KEY</code>, <code>EMAIL</code>, <code>PHONE</code>, <code>SSN</code>, <code>PAN</code>, <code>ID</code> (12-digit), <code>IP_ADDRESS</code>, plus custom <code>extra_pii</code> regexes.
+            </p>
+          </section>
+
+          <section class="card">
+            <h2 class="docs-h">5. CLI Commands</h2>
+            <pre>python -m guardwrap dashboard   # Start this live dashboard (http://127.0.0.1:8765)
+python -m guardwrap stats       # Print leaked data, saved tokens, used tokens, and cost
+python -m guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
           </section>
         </div>
       </main>
@@ -662,8 +644,8 @@ guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
       document.getElementById("nav-docs").classList.toggle("active", !isDash);
       document.getElementById("topbar-title").textContent = isDash ? "Telemetry Dashboard" : "Documentation";
       document.getElementById("topbar-sub").textContent = isDash
-        ? "Real-time overview of leaked data, saved tokens, used tokens, and cost"
-        : "Quick start, @shield parameters, CLI commands, and PyPI setup";
+        ? "Live metrics from your @shield-protected AI functions (zero mock data)"
+        : "Why GuardWrap, GitHub install, simple examples, and supported secrets";
     }
 
     function setChartMode(mode) {
@@ -700,12 +682,11 @@ guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
       }
 
       if (!hist.length) {
-        box.innerHTML = `<div class="empty">No request history yet. Click <b>Run Demo</b> to plot live graphs.</div>`;
+        box.innerHTML = `<div class="empty">No live requests yet. Run your Python script decorated with <code>@shield</code> to see real graphs.</div>`;
         legend.innerHTML = "";
         return;
       }
 
-      // Prepend origin point 0 so a single point still draws a crisp line slope
       const points = [{
         step: 0,
         used_tokens: 0,
@@ -724,10 +705,10 @@ guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
 
       const maxVal = Math.max(
         ...points.map(p => Math.max(Number(p[s1Key] || 0), Number(p[s2Key] || 0))),
-        isTokens ? 10 : 0.01
+        isTokens ? 10 : 0.001
       );
 
-      const W = 600, H = 210, padL = 52, padR = 16, padT = 16, padB = 28;
+      const W = 600, H = 210, padL = 56, padR = 16, padT = 16, padB = 28;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
       const n = points.length;
@@ -737,7 +718,7 @@ guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
       const gridLines = [0, 0.25, 0.5, 0.75, 1].map(frac => {
         const val = maxVal * frac;
         const y = yAt(val);
-        const label = isTokens ? Math.round(val).toLocaleString() : "$" + val.toFixed(2);
+        const label = isTokens ? Math.round(val).toLocaleString() : "$" + val.toFixed(4);
         return `
           <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#e2e8f0" stroke-dasharray="3 3" />
           <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="#64748b">${label}</text>
@@ -821,7 +802,7 @@ guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
       const entries = Object.entries(byType);
       const piiBox = document.getElementById("pii-bar-chart");
       if (!entries.length) {
-        piiBox.innerHTML = `<div class="metric-sub">No PII leak categories recorded yet.</div>`;
+        piiBox.innerHTML = `<div class="metric-sub">No leaked data detected yet.</div>`;
       } else {
         const maxPii = Math.max(...entries.map(([, v]) => Number(v)), 1);
         piiBox.innerHTML = entries.map(([k, v]) => `
@@ -866,7 +847,7 @@ guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
       const keys = Object.keys(byType);
       badges.innerHTML = keys.length
         ? keys.map(k => `<span class="badge warn">${escapeHtml(k)}: ${fmtNum(byType[k])}</span>`).join("")
-        : `<span class="badge">No leaks detected</span>`;
+        : `<span class="badge">Clean — no leaks</span>`;
 
       renderTrendChart(m);
       renderDonutAndPiiBars(m);
@@ -874,7 +855,7 @@ guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
       const leaks = m.leaked_events || [];
       const container = document.getElementById("leaks-container");
       if (!leaks.length) {
-        container.innerHTML = `<div class="empty">No leaked PII recorded yet. Click <b>Run Demo</b> or run your <code>@shield</code>-protected function.</div>`;
+        container.innerHTML = `<div class="empty">No leaked data recorded yet. Run your <code>@shield</code>-protected function to see real audit logs.</div>`;
       } else {
         container.innerHTML = `
           <table>
@@ -910,22 +891,10 @@ guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
     async function resetMetrics() {
       const res = await fetch("/api/reset", { method: "POST" });
       if (res.ok) {
-        const badge = document.getElementById("demo-status");
-        badge.textContent = "Metrics & cache reset";
-        badge.classList.remove("hidden");
+        const pill = document.getElementById("status-pill");
+        pill.textContent = "Metrics & cache cleared";
+        pill.classList.remove("hidden");
         render(await res.json());
-      }
-    }
-
-    async function runDemo() {
-      const badge = document.getElementById("demo-status");
-      badge.textContent = "Running demo...";
-      badge.classList.remove("hidden");
-      const res = await fetch("/api/demo", { method: "POST" });
-      if (res.ok) {
-        const data = await res.json();
-        badge.textContent = data.summary || "Demo finished";
-        render(data.metrics);
       }
     }
 
@@ -937,45 +906,6 @@ guardwrap reset       # Clear stored metrics (add --cache to clear cache)</pre>
 </body>
 </html>
 """
-
-
-def run_demo_scenario() -> str:
-    """Execute a fast, self-contained @shield demo to populate telemetry."""
-    reset_state(clear_cache=True)
-    should_fail = False
-
-    def fallback_model(prompt: str) -> str:
-        return f"[Fallback Model] Safe answer for: {prompt}"
-
-    @shield(budget_usd=0.10, fallback=fallback_model, cost_per_call=0.05, cache_backend="local")
-    def ask_llm(prompt: str) -> str:
-        if should_fail:
-            raise RuntimeError("Primary LLM 503")
-        return f"[Primary LLM] Processed safely: {prompt}"
-
-    # 1. Leak detection + cache miss
-    ask_llm(
-        "Reset password for alice@example.com, phone 9876543210, key sk-demo1234567890abcdef"
-    )
-    # 2. Semantic repeat -> cache hit (saves tokens & cost)
-    ask_llm(
-        "Reset password for bob@company.org, phone 9123456789, key sk-demo9999999999abcdef"
-    )
-    # 3. Primary failure -> automatic fallback
-    should_fail = True
-    ask_llm("Explain semantic caching in one sentence.")
-    # 4. Budget exhausted -> kill switch
-    try:
-        ask_llm("One more expensive prompt")
-    except BudgetExceededException:
-        pass
-
-    m = get_metrics()
-    return (
-        f"Demo complete: {m['pii_blocked']} leaks blocked, "
-        f"{m['saved_tokens']} tokens saved, {m['used_tokens']} tokens used, "
-        f"${m['spend_usd']:.4f} spent."
-    )
 
 
 class _DashboardHandler(BaseHTTPRequestHandler):
@@ -1008,10 +938,6 @@ class _DashboardHandler(BaseHTTPRequestHandler):
         if self.path == "/api/reset":
             reset_state(clear_cache=True)
             self._send_json(get_metrics())
-            return
-        if self.path == "/api/demo":
-            summary = run_demo_scenario()
-            self._send_json({"summary": summary, "metrics": get_metrics()})
             return
         self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
 

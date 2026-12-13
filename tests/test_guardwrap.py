@@ -11,6 +11,7 @@ import pytest
 import guardwrap
 from guardwrap.cache import RedisSemanticCache
 from guardwrap.dashboard import _DashboardHandler
+from guardwrap.tokens import compute_call_cost
 
 
 @pytest.fixture(autouse=True)
@@ -82,21 +83,39 @@ def test_pii_redaction_counts_all_entities():
     assert cleaned.count("[REDACTED_ID]") == 2
 
 
-def test_pii_redacts_api_keys_ssn_cards_and_masks_previews():
+def test_pii_redacts_cards_groq_keys_passwords_jwts_and_custom():
+    # Luhn-valid Visa test card 4242-4242-4242-4242 + invalid non-Luhn 4242-4242-4242-4241
     text = (
-        "key=sk-secret1234567890abcd ssn=123-45-6789 "
-        "card=4111-2222-3333-4444 email=alice@example.com"
+        "card=4242-4242-4242-4242 noncard=4242-4242-4242-4241 "
+        "groq=gsk_abcdefghijklmnopqrstuvwxyz123456 "
+        "password=MySuperSecret99 "
+        "pan=ABCDE1234F "
+        "ip=192.168.1.42 "
+        "emp=EMP-998877"
     )
-    cleaned, findings = guardwrap.redact_pii(text)
-    assert "sk-secret1234567890abcd" not in cleaned
-    assert "123-45-6789" not in cleaned
-    assert "4111-2222-3333-4444" not in cleaned
-    assert "alice@example.com" not in cleaned
+    cleaned, findings = guardwrap.redact_pii(
+        text, extra_patterns={"EMP_ID": r"EMP-\d{6}"}
+    )
+    assert "4242-4242-4242-4242" not in cleaned
+    assert "4242-4242-4242-4241" in cleaned  # non-Luhn number must NOT be falsely redacted
+    assert "gsk_abcdefghijklmnopqrstuvwxyz123456" not in cleaned
+    assert "MySuperSecret99" not in cleaned
+    assert "ABCDE1234F" not in cleaned
+    assert "192.168.1.42" not in cleaned
+    assert "EMP-998877" not in cleaned
+
     types = {f.pii_type for f in findings}
-    assert types == {"API_KEY", "SSN", "CREDIT_CARD", "EMAIL"}
-    for f in findings:
-        assert "secret123456" not in f.preview
-        assert "alice@example.com" != f.preview
+    assert types == {"CREDIT_CARD", "API_KEY", "SECRET", "PAN", "IP_ADDRESS", "EMP_ID"}
+    card_finding = next(f for f in findings if f.pii_type == "CREDIT_CARD")
+    assert card_finding.preview == "****-****-****-4242"
+
+
+def test_model_pricing_accuracy():
+    groq_cost = compute_call_cost(1000, 1000, model="llama-3.3-70b-versatile")
+    assert round(groq_cost, 6) == round(0.00059 + 0.00079, 6)
+
+    gpt4o_cost = compute_call_cost(1000, 1000, model="gpt-4o")
+    assert round(gpt4o_cost, 6) == round(0.0025 + 0.010, 6)
 
 
 def test_shield_full_lifecycle():
@@ -111,22 +130,18 @@ def test_shield_full_lifecycle():
             raise RuntimeError("boom")
         return f"primary:{prompt}"
 
-    # 1. Cache miss + PII redaction
     out1 = llm("How to reset password? alice@example.com 9876543210")
     assert "alice@example.com" not in out1
     assert "[REDACTED_EMAIL]" in out1
     assert "[REDACTED_PHONE]" in out1
 
-    # 2. Semantic cache hit ($0 cost, saved tokens > 0)
     out2 = llm("Steps to reset password? bob@example.org 9123456789")
     assert out2 == out1
 
-    # 3. Primary failure -> automatic fallback
     crash = True
     out3 = llm("Explain quantum computing")
     assert out3.startswith("fallback:")
 
-    # 4. Budget exhausted -> kill switch
     with pytest.raises(guardwrap.BudgetExceededException):
         llm("Another prompt")
 
@@ -153,7 +168,6 @@ def test_one_line_bare_shield_and_local_cache(monkeypatch):
         calls += 1
         return f"answer:{prompt}"
 
-    # Force zero-dependency local cache path (no Qdrant/FastEmbed)
     monkeypatch.setattr(guardwrap, "_get_qdrant", lambda: None)
 
     r1 = ask("What is GuardWrap semantic cache?")
@@ -172,7 +186,8 @@ def test_async_shield_and_messages_usage_extraction():
     async def chat_completion(*, messages):
         return SimpleNamespace(
             text=f"reply:{messages[0]['content']}",
-            usage=SimpleNamespace(prompt_tokens=120, completion_tokens=30),
+            model="llama-3.3-70b-versatile",
+            usage=SimpleNamespace(prompt_tokens=1000, completion_tokens=1000),
         )
 
     res = asyncio.run(
@@ -180,9 +195,10 @@ def test_async_shield_and_messages_usage_extraction():
     )
     assert "[REDACTED_EMAIL]" in res.text
     m = guardwrap.get_metrics()
-    assert m["prompt_tokens"] == 120
-    assert m["completion_tokens"] == 30
-    assert m["used_tokens"] == 150
+    assert m["prompt_tokens"] == 1000
+    assert m["completion_tokens"] == 1000
+    assert m["used_tokens"] == 2000
+    assert round(m["spend_usd"], 6) == round(0.00059 + 0.00079, 6)
     assert m["pii_by_type"].get("EMAIL") == 1
 
 
@@ -211,7 +227,9 @@ def test_redis_semantic_cache_roundtrip():
     assert hit2.response_tokens == 12
 
 
-def test_built_in_dashboard_http_endpoints():
+def test_built_in_dashboard_shows_zero_mock_data_and_live_updates(monkeypatch):
+    monkeypatch.setattr(guardwrap, "_get_qdrant", lambda: None)
+
     server = ThreadingHTTPServer(("127.0.0.1", 0), _DashboardHandler)
     port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -220,19 +238,32 @@ def test_built_in_dashboard_http_endpoints():
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as resp:
             html = resp.read().decode("utf-8")
             assert "Telemetry Dashboard" in html
-            assert "trend-chart" in html
+            assert "Run Demo" not in html
             assert "nav-docs" in html
 
-        req = urllib.request.Request(
-            f"http://127.0.0.1:{port}/api/demo", data=b"", method="POST"
-        )
-        with urllib.request.urlopen(req) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-            assert payload["metrics"]["pii_blocked"] > 0
-            assert payload["metrics"]["saved_tokens"] > 0
-            assert payload["metrics"]["used_tokens"] > 0
-            assert payload["metrics"]["spend_usd"] > 0
-            assert len(payload["metrics"]["history"]) == 4
+        # Fresh state must start at zero (no mock data)
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/metrics") as resp:
+            empty = json.loads(resp.read().decode("utf-8"))
+            assert empty["total_requests"] == 0
+            assert empty["pii_blocked"] == 0
+            assert empty["used_tokens"] == 0
+            assert empty["spend_usd"] == 0.0
+
+        # Trigger a real @shield call and verify live dashboard reflects it
+        @guardwrap.shield(model="llama-3.3-70b-versatile", cache_backend="local")
+        def real_ai(prompt: str) -> str:
+            return "Cloud computing delivers computing services over the internet."
+
+        real_ai("Explain cloud computing, contact dev@example.com card 4242-4242-4242-4242")
+
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/metrics") as resp:
+            live = json.loads(resp.read().decode("utf-8"))
+            assert live["total_requests"] == 1
+            assert live["pii_blocked"] == 2
+            assert live["pii_by_type"] == {"EMAIL": 1, "CREDIT_CARD": 1}
+            assert live["used_tokens"] > 0
+            assert live["spend_usd"] > 0
+            assert len(live["history"]) == 1
     finally:
         server.shutdown()
         server.server_close()

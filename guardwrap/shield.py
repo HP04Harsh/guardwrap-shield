@@ -5,7 +5,8 @@ from __future__ import annotations
 import functools
 import inspect
 import os
-from typing import Any, Callable, Sequence
+import re
+from typing import Any, Callable, Mapping, Sequence
 
 from guardwrap.cache import (
     CacheHit,
@@ -15,7 +16,12 @@ from guardwrap.cache import (
 )
 from guardwrap.metrics import append_history_point, record_leak_findings
 from guardwrap.pii import LeakFinding, redact_pii
-from guardwrap.tokens import compute_call_cost, count_tokens, extract_usage
+from guardwrap.tokens import (
+    compute_call_cost,
+    count_tokens,
+    extract_model_name,
+    extract_usage,
+)
 
 
 class BudgetExceededException(Exception):
@@ -38,15 +44,20 @@ def _resolve_budget(budget_usd: float | None) -> float | None:
     return None
 
 
-def _sanitize_value(value: Any) -> tuple[Any, list[LeakFinding]]:
+def _sanitize_value(
+    value: Any,
+    extra_pii: Mapping[str, str | re.Pattern[str]] | None = None,
+) -> tuple[Any, list[LeakFinding]]:
     if isinstance(value, str):
-        return redact_pii(value)
+        return redact_pii(value, extra_patterns=extra_pii)
     if isinstance(value, list):
         findings: list[LeakFinding] = []
         cleaned_list: list[Any] = []
         for item in value:
             if isinstance(item, dict) and isinstance(item.get("content"), str):
-                clean_content, item_findings = redact_pii(item["content"])
+                clean_content, item_findings = redact_pii(
+                    item["content"], extra_patterns=extra_pii
+                )
                 findings.extend(item_findings)
                 cleaned_list.append({**item, "content": clean_content})
             else:
@@ -59,13 +70,14 @@ def _extract_and_sanitize(
     args: tuple[Any, ...],
     kwargs: dict[str, Any],
     do_redact: bool,
+    extra_pii: Mapping[str, str | re.Pattern[str]] | None = None,
 ) -> tuple[str | None, tuple[Any, ...], dict[str, Any], list[LeakFinding]]:
     """Locate the prompt or messages input, redact PII if enabled, and return cache text."""
     findings: list[LeakFinding] = []
 
     if args and isinstance(args[0], str):
         raw = args[0]
-        clean, found = redact_pii(raw) if do_redact else (raw, [])
+        clean, found = redact_pii(raw, extra_patterns=extra_pii) if do_redact else (raw, [])
         findings.extend(found)
         return clean, (clean, *args[1:]), kwargs, findings
 
@@ -73,7 +85,7 @@ def _extract_and_sanitize(
         if key in kwargs:
             raw_val = kwargs[key]
             if do_redact:
-                clean_val, found = _sanitize_value(raw_val)
+                clean_val, found = _sanitize_value(raw_val, extra_pii=extra_pii)
                 findings.extend(found)
             else:
                 clean_val = raw_val
@@ -161,10 +173,12 @@ def shield(
     cache_threshold: float = 0.85,
     *,
     budget_usd: float | None = None,
-    input_cost_per_1k: float = 0.0025,
-    output_cost_per_1k: float = 0.010,
+    model: str | None = None,
+    input_cost_per_1k: float | None = None,
+    output_cost_per_1k: float | None = None,
     cache: bool = True,
     redact: bool = True,
+    extra_pii: Mapping[str, str | re.Pattern[str]] | None = None,
     cache_backend: str = "auto",
 ) -> Any:
     """Protect an AI function with PII redaction, semantic caching, fallback, and budget kill switch.
@@ -199,7 +213,7 @@ def shield(
 
         # Step 2: Pre-LLM PII Redaction & Safe Leak Logging
         cache_text, call_args, call_kwargs, findings = _extract_and_sanitize(
-            args, kwargs, do_redact=redact
+            args, kwargs, do_redact=redact, extra_pii=extra_pii
         )
         if findings:
             record_leak_findings(store, findings, func_name)
@@ -221,6 +235,7 @@ def shield(
                     cost_per_call=cost_per_call,
                     input_cost_per_1k=input_cost_per_1k,
                     output_cost_per_1k=output_cost_per_1k,
+                    model=model,
                 )
                 store.incr("gw:cache_hits")
                 store.incrby("gw:saved_tokens", saved_tokens)
@@ -246,6 +261,7 @@ def shield(
             p_tokens = count_tokens(cache_text) if cache_text is not None else 0
             c_tokens = count_tokens(response)
 
+        resolved_model = model or extract_model_name(response)
         total_tokens = p_tokens + c_tokens
         call_cost = compute_call_cost(
             p_tokens,
@@ -253,6 +269,7 @@ def shield(
             cost_per_call=cost_per_call,
             input_cost_per_1k=input_cost_per_1k,
             output_cost_per_1k=output_cost_per_1k,
+            model=resolved_model,
         )
 
         if cache and cache_text is not None:
